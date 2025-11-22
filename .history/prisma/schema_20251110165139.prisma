@@ -1,0 +1,78 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum HomeRole {
+  OWNER
+  MEMBER
+}
+
+model User {
+  id         Int        @id @default(autoincrement())
+  name       String
+  email      String     @unique
+  password   String
+  role       Role       @default(USER)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  homes      UserHome[]          // 👈 relación con hogares
+  categories Category[]
+  expenses   Expense[]
+}
+
+model Home {
+  id         Int        @id @default(autoincrement())
+  name       String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  users      UserHome[]          // 👈 relación con usuarios
+  categories Category[]
+  expenses   Expense[]
+}
+
+model UserHome {
+  id      Int       @id @default(autoincrement())
+  userId  Int
+  homeId  Int
+  user    User      @relation(fields: [userId], references: [id])
+  home    Home      @relation(fields: [homeId], references: [id])
+  role    HomeRole  @default(MEMBER)
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  userId    Int
+  homeId    Int?                 // 👈 ahora puede pertenecer a un hogar
+  user      User      @relation(fields: [userId], references: [id])
+  home      Home?     @relation(fields: [homeId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  expenses  Expense[]
+}
+
+model Expense {
+  id          Int       @id @default(autoincrement())
+  title       String
+  amount      Float
+  date        DateTime  @default(now())
+  description String?
+  categoryId  Int?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  userId      Int
+  homeId      Int?                // 👈 opcional: gasto familiar
+  home        Home?     @relation(fields: [homeId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}

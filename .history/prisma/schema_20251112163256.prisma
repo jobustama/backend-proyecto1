@@ -1,0 +1,140 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------
+// ENUMS
+// ------------------------------------------------------
+enum Role {
+  USER
+  ADMIN
+}
+
+enum HomeRole {
+  OWNER
+  MEMBER
+  GUEST
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum BudgetStatus {
+  ACTIVE
+  EXCEEDED
+  FINISHED
+}
+
+// ------------------------------------------------------
+// MODELOS
+// ------------------------------------------------------
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
+  homes      UserHome[]
+  categories Category[]
+  expenses   Expense[]
+  budgets    Budget[]
+}
+
+model Home {
+  id          Int      @id @default(autoincrement())
+  name        String
+  alias       String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  users      UserHome[]
+  categories Category[]
+  expenses   Expense[]
+  budgets    Budget[]
+}
+
+model UserHome {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  homeId    Int
+  role      HomeRole     @default(MEMBER)
+  status    InviteStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+
+  // Relaciones
+  user User @relation(fields: [userId], references: [id])
+  home Home @relation(fields: [homeId], references: [id])
+
+  @@unique([homeId, userId]) // evita duplicados
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String
+  userId    Int
+  homeId    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
+  user     User      @relation(fields: [userId], references: [id])
+  home     Home?     @relation(fields: [homeId], references: [id])
+  expenses Expense[]
+  budgets  Budget[]
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  title       String
+  amount      Float
+  date        DateTime @default(now())
+  description String?
+  isShared    Boolean  @default(false)
+  categoryId  Int?
+  userId      Int
+  homeId      Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  category Category? @relation(fields: [categoryId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
+  home     Home?     @relation(fields: [homeId], references: [id])
+}
+
+// ------------------------------------------------------
+// MÓDULO BUDGETS (Presupuestos)
+// ------------------------------------------------------
+model Budget {
+  id          Int           @id @default(autoincrement())
+  homeId      Int?
+  userId      Int
+  categoryId  Int?
+  amount      Decimal
+  spent       Decimal        @default(0)
+  startDate   DateTime?      // opcional si el usuario no define rango
+  endDate     DateTime?      // opcional si el usuario no define rango
+  status      BudgetStatus   @default(ACTIVE)
+  isOpen      Boolean        @default(true) // permite dejarlo activo hasta que el usuario lo cierre
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relaciones
+  home        Home?          @relation(fields: [homeId], references: [id])
+  user        User           @relation(fields: [userId], references: [id])
+  category    Category?      @relation(fields: [categoryId], references: [id])
+}
